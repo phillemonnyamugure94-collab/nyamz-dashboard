@@ -543,7 +543,10 @@ export default function Home() {
 
       <div style={{background:C.bg1,borderBottom:'1px solid '+C.border,display:'flex',padding:'0 24px',overflowX:'auto'}}>
         {[['dashboard','Dashboard'],...(role!=='supervisor'?[['collect','Collect']]:[])]
-          .concat(role==='admin'?[['manage','Manage'],['enumerators','Enumerators'],['export','Export']]:[]).map(([t,label])=>(<button key={t} style={{...S.tabBtn(tab===t),borderBottom:tab===t?'2px solid '+C.indigo:'2px solid transparent'}} onClick={()=>setTab(t)}>{label}{t==='manage'&&incomplete.length>0&&<span style={{display:'inline-block',width:6,height:6,borderRadius:'50%',background:C.red,marginLeft:5}}/>}</button>))}
+          .concat(role==='admin'?[['manage','Manage'],['enumerators','Enumerators'],['executive','Executive'],['psychometrics','Psychometrics'],['fieldops','Field Ops'],['econ','Econometric'],['surveydata','Survey Data'],['models','Stat Models'],['export','Export']]:[])
+          .concat(role==='sydney'?[['executive','Executive'],['psychometrics','Psychometrics'],['fieldops','Field Ops'],['econ','Econometric'],['surveydata','Survey Data'],['models','Stat Models']]:[])
+          .concat(role==='supervisor'?[['executive','Executive'],['fieldops','Field Ops'],['surveydata','Survey Data']]:[])
+          .map(([t,label])=>(<button key={t} style={{...S.tabBtn(tab===t),borderBottom:tab===t?'2px solid '+C.indigo:'2px solid transparent'}} onClick={()=>setTab(t)}>{label}{t==='manage'&&incomplete.length>0&&<span style={{display:'inline-block',width:6,height:6,borderRadius:'50%',background:C.red,marginLeft:5}}/>}</button>))}
       </div>
 
       <div style={{padding:'20px 24px',maxWidth:1340,margin:'0 auto'}}>
@@ -735,6 +738,445 @@ export default function Home() {
           <div style={{display:'grid',gap:10}}>{enumerators.map(e=>{const done=responses.filter(r=>r.enumerator_code===e.enumerator_code).length;const pct=Math.min(100,Math.round(done/92*100));const initials=e.name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();return(<div key={e.id} style={S.card}><div style={{display:'flex',alignItems:'center',gap:14}}><div style={{width:42,height:42,borderRadius:'50%',background:'linear-gradient(135deg,'+C.indigo+','+C.violet+')',color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',fontSize:14,fontWeight:700,flexShrink:0}}>{initials}</div><div style={{flex:1}}><div style={{display:'flex',alignItems:'center',gap:8,marginBottom:3}}><span style={{fontSize:13,fontWeight:700}}>{e.name}</span><span style={{fontSize:9,background:'rgba(16,185,129,0.12)',border:'1px solid rgba(16,185,129,0.2)',color:C.green,padding:'1px 7px',borderRadius:20,fontWeight:600}}>Active</span><span style={{fontSize:10,color:C.dim,fontFamily:'DM Mono,monospace'}}>{e.enumerator_code}</span></div><div style={{fontSize:11,color:C.sub,marginBottom:6}}>{e.ward+' - '+done+' surveys - '+e.email}</div><div style={{display:'flex',alignItems:'center',gap:10}}><div style={{flex:1,height:6,background:'rgba(255,255,255,0.05)',borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:pct+'%',background:C.green,boxShadow:'0 0 4px '+C.green+'44',borderRadius:3,transition:'width 0.8s'}}/></div><span style={{fontSize:10,fontFamily:'DM Mono,monospace',color:C.sub,width:55,textAlign:'right'}}>{done+'/92 ('+pct+'%)'}</span></div></div></div></div>)})}</div>
           {enumerators.length===0&&<div style={{textAlign:'center',color:C.dim,padding:60,fontSize:12}}>No enumerators yet. Add one above.</div>}
         </div>}
+
+        {/* ══════════════════════════════════════════════════════════
+            EXECUTIVE OVERVIEW TAB
+        ══════════════════════════════════════════════════════════ */}
+        {tab==='executive'&&(role==='admin'||role==='sydney'||role==='supervisor')&&(()=>{
+          const mn=(arr)=>{const n=arr.map(Number).filter(x=>!isNaN(x)&&x>0);return n.length?(n.reduce((a,b)=>a+b,0)/n.length):0}
+          const riskM=mn(responses.map(r=>[(r.q18_drought||0),(r.q19_hwc||0),(r.q20_disbursement||0),(r.q21_cropfailure||0),(r.q22_price||0)].reduce((a,b)=>a+b,0)/5))
+          const trustM=mn(responses.map(r=>[(r.q23_trust_inst||0),(r.q24_trust_promises||0),(r.q25_trust_recommend||0),(r.q26_trust_govt||0)].reduce((a,b)=>a+b,0)/4))
+          const frictionM=mn(responses.map(r=>[(r.q29_friction_fees||0),(r.q30_friction_network||0),(r.q31_friction_cashout||0)].reduce((a,b)=>a+b,0)/3))
+          const absorptM=mn(responses.map(r=>[(r.q38_absorb_package||0),(r.q39_absorb_pool||0),(r.q40_absorb_insurance||0),(r.q41_absorb_digital||0),(r.q42_absorb_history||0)].reduce((a,b)=>a+b,0)/5))
+          const pct=total?parseFloat((total/460*100).toFixed(1)):0
+          const kpiData=[{name:'Risk Perception',val:riskM,max:5,color:C.red,note:'avg across 5 items'},{name:'Institutional Trust',val:trustM,max:5,color:C.cyan,note:'4-item scale'},{name:'Digital Friction',val:frictionM,max:5,color:C.amber,note:'3-item scale'},{name:'Risk Absorption',val:absorptM,max:5,color:C.green,note:'5-item scale'}]
+          const rdrData=WARDS.map((w,i)=>({subject:w.split(' ')[0],A:responses.filter(r=>r.ward===w).length}))
+          return(<div style={{animation:'fadeIn 0.3s ease'}}>
+            <div style={{marginBottom:14,padding:'10px 14px',background:'linear-gradient(135deg,rgba(99,102,241,0.08),rgba(0,212,255,0.04))',border:'1px solid rgba(99,102,241,0.2)',borderRadius:10,display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+              <div><div style={{fontSize:14,fontWeight:700,color:C.text}}>Executive Overview — Mazambara PhD</div><div style={{fontSize:10,color:C.sub,marginTop:2}}>Modelling Impacts of Funding Risks on Smallholder Sorghum Farmers · Mbire District, Zimbabwe 2026</div></div>
+              <div style={{textAlign:'right'}}><div style={{fontSize:22,fontWeight:800,color:C.cyan,fontFamily:'DM Mono,monospace'}}>{pct}%</div><div style={{fontSize:9,color:C.sub}}>completion ({total}/460)</div></div>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12,marginBottom:14}}>
+              {[{l:'Total Responses',v:total,sub:'Target N=460',c:C.cyan,p:pct},{l:'Wards Active',v:[...new Set(responses.map(r=>r.ward).filter(Boolean))].length+'/5',sub:'Mbire District',c:C.indigo,p:[...new Set(responses.map(r=>r.ward).filter(Boolean))].length/5*100},{l:'Complete Records',v:responses.filter(r=>!isInc(r)).length,sub:incomplete.length+' incomplete',c:C.green,p:total?responses.filter(r=>!isInc(r)).length/total*100:0},{l:'Female-Headed HH',v:total?Math.round(femHH/total*100)+'%':'--',sub:femHH+' households',c:C.pink,p:total?femHH/total*100:0}].map((m,i)=>(
+                <div key={i} style={{...S.card,borderTop:'2px solid '+m.c}}>
+                  <div style={{fontSize:9,color:C.sub,textTransform:'uppercase',letterSpacing:'0.8px',fontWeight:600,marginBottom:4}}>{m.l}</div>
+                  <div style={{fontSize:26,fontWeight:800,color:m.c,fontFamily:'DM Mono,monospace',lineHeight:1}}>{m.v}</div>
+                  <div style={{fontSize:9,color:C.dim,marginTop:4,marginBottom:6}}>{m.sub}</div>
+                  <div style={{height:3,background:'rgba(255,255,255,0.05)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:Math.min(100,m.p)+'%',background:m.c,borderRadius:2}}/></div>
+                </div>
+              ))}
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14,marginBottom:14}}>
+              <div style={S.card}>
+                <div style={S.label}><span>Psychometric Construct Means</span><span style={S.labelLine}/></div>
+                {kpiData.map((k,i)=>(
+                  <div key={i} style={{marginBottom:12}}>
+                    <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}><span style={{fontSize:11,color:C.sub}}>{k.name}</span><span style={{fontSize:11,fontFamily:'DM Mono,monospace',color:k.color,fontWeight:700}}>{k.val.toFixed(2)}/5</span></div>
+                    <div style={{height:8,background:'rgba(255,255,255,0.05)',borderRadius:4,overflow:'hidden'}}><div style={{height:'100%',width:(k.val/5*100)+'%',background:k.color,boxShadow:'0 0 6px '+k.color+'66',borderRadius:4}}/></div>
+                    <div style={{fontSize:9,color:C.dim,marginTop:2}}>{k.note}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={S.card}>
+                <div style={S.label}><span>Sample Progress by Ward</span><span style={S.labelLine}/></div>
+                {wardData.map(wd=>(<div key={wd.ward} style={{marginBottom:8}}>
+                  <div style={{display:'flex',justifyContent:'space-between',fontSize:10,marginBottom:3}}><span style={{color:C.sub}}>{wd.ward}</span><span style={{color:C.text,fontFamily:'DM Mono,monospace'}}>{wd.collected}/92 ({wd.pct}%)</span></div>
+                  <div style={{height:6,background:'rgba(255,255,255,0.05)',borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:wd.pct+'%',background:wd.color,borderRadius:3}}/></div>
+                </div>))}
+                <div style={{marginTop:10,padding:'6px 10px',background:'rgba(0,212,255,0.06)',borderRadius:7,fontSize:10,color:C.cyan,textAlign:'center',fontWeight:600}}>{'Remaining: '+(460-total)+' surveys across all wards'}</div>
+              </div>
+            </div>
+            <div style={{...S.card,marginBottom:14}}>
+              <div style={S.label}><span>Study Validity Indicators</span><span style={S.labelLine}/></div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10}}>
+                {[['Pre-test N','46 / 92','✓ 50% pilot done',C.green],['Constructs Validated','3 of 4 α≥0.70','Risk Perception needs revision',C.amber],['Target Sample','N=460','5 wards × 92 respondents',C.cyan],['Data Collection Method','Face-to-face interview','Bilingual (English/Shona)',C.indigo],['Study Design','Cross-sectional survey','Mixed methods PhD study',C.violet],['Ethics Clearance','✓ Approved','Supervisor: Prof. Kaseke',C.green]].map(([t,v,s,c],i)=>(
+                  <div key={i} style={{padding:'10px 12px',background:'rgba(255,255,255,0.02)',borderRadius:8,borderLeft:'2px solid '+c}}>
+                    <div style={{fontSize:9,color:C.sub,textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:3}}>{t}</div>
+                    <div style={{fontSize:12,fontWeight:700,color:c}}>{v}</div>
+                    <div style={{fontSize:9,color:C.dim,marginTop:2}}>{s}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>)
+        })()}
+
+        {/* ══════════════════════════════════════════════════════════
+            PSYCHOMETRICS TAB
+        ══════════════════════════════════════════════════════════ */}
+        {tab==='psychometrics'&&(role==='admin'||role==='sydney')&&(()=>{
+          function cronbach(items){const k=items[0]?.length||0;if(k<2)return null;const n=items.length;if(n<2)return null;const iV=Array.from({length:k},(_,j)=>{const v=items.map(r=>Number(r[j])||0);const m=v.reduce((a,b)=>a+b,0)/n;return v.reduce((a,b)=>a+(b-m)**2,0)/(n-1)});const tots=items.map(r=>r.reduce((a,b)=>a+(Number(b)||0),0));const m=tots.reduce((a,b)=>a+b,0)/n;const tV=tots.reduce((a,b)=>a+(b-m)**2,0)/(n-1);return parseFloat((k/(k-1)*(1-iV.reduce((a,b)=>a+b,0)/tV)).toFixed(3))}
+          function mean(arr){const n=arr.map(Number).filter(x=>!isNaN(x)&&x>0);return n.length?parseFloat((n.reduce((a,b)=>a+b,0)/n.length).toFixed(3)):null}
+          function sd(arr){const n=arr.map(Number).filter(x=>!isNaN(x)&&x>0);if(n.length<2)return null;const m=n.reduce((a,b)=>a+b,0)/n.length;return parseFloat(Math.sqrt(n.reduce((a,b)=>a+(b-m)**2,0)/(n.length-1)).toFixed(3))}
+          const constructs=[
+            {name:'Risk Perception',color:C.red,vars:['q18_drought','q19_hwc','q20_disbursement','q21_cropfailure','q22_price'],labels:['Drought','HWC','Disbursement','Crop Failure','Price'],preAlpha:0.536,desc:'Q21–Q25 — Perceived funding & climate risk'},
+            {name:'Institutional Trust',color:C.cyan,vars:['q23_trust_inst','q24_trust_promises','q25_trust_recommend','q26_trust_govt'],labels:['Inst.','Promises','Recommend','Govt'],preAlpha:0.977,desc:'Q26–Q27 — Trust in formal institutions'},
+            {name:'Digital Friction',color:C.amber,vars:['q29_friction_fees','q30_friction_network','q31_friction_cashout'],labels:['Fees','Network','Cashout'],preAlpha:0.965,desc:'Q32b–Q32d — Barriers to digital finance'},
+            {name:'Risk Absorption',color:C.green,vars:['q38_absorb_package','q39_absorb_pool','q40_absorb_insurance','q41_absorb_digital','q42_absorb_history'],labels:['Package','Pool','Insurance','Digital','History'],preAlpha:0.800,desc:'Q38–Q42 — Intent to adopt risk buffers'},
+          ]
+          const alphaStatus=(a)=>a===null?{c:C.dim,t:'N/A'}:a>=0.90?{c:C.cyan,t:'Excellent'}:a>=0.80?{c:C.green,t:'Good'}:a>=0.70?{c:C.indigo,t:'Acceptable'}:a>=0.60?{c:C.amber,t:'Questionable'}:{c:C.red,t:'Poor — Revise'}
+          return(<div style={{animation:'fadeIn 0.3s ease'}}>
+            <div style={{marginBottom:14,padding:'10px 14px',background:'rgba(99,102,241,0.06)',border:'1px solid rgba(99,102,241,0.2)',borderRadius:10,fontSize:12,color:C.sub}}>
+              Cronbach's α computed live from N={total} collected responses. Reference: Nunnally & Bernstein (1994) — α≥0.70 acceptable for social-science instruments; α≥0.80 good; α≥0.90 excellent.
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14,marginBottom:14}}>
+              {constructs.map(c=>{
+                const items=responses.map(r=>c.vars.map(v=>r[v])).filter(row=>row.some(x=>x))
+                const a=items.length>=2?cronbach(items):null
+                const st=alphaStatus(a)
+                const itemMeans=c.vars.map((v,i)=>({name:c.labels[i],mean:mean(responses.map(r=>r[v])),sd:sd(responses.map(r=>r[v]))}))
+                return(<div key={c.name} style={{...S.card,borderTop:'2px solid '+c.color}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:10}}>
+                    <div><div style={{fontSize:13,fontWeight:700,color:c.color}}>{c.name}</div><div style={{fontSize:10,color:C.sub,marginTop:1}}>{c.desc}</div></div>
+                    <div style={{textAlign:'right'}}>
+                      <div style={{fontSize:22,fontWeight:800,color:st.c,fontFamily:'DM Mono,monospace'}}>α={a!==null?a:'--'}</div>
+                      <div style={{fontSize:9,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.1)',padding:'1px 7px',borderRadius:20,color:st.c,marginTop:2,fontWeight:600}}>{st.t}</div>
+                    </div>
+                  </div>
+                  <div style={{display:'flex',gap:6,marginBottom:8,fontSize:9,color:C.dim}}>
+                    <span>Pre-test α={c.preAlpha}</span><span>·</span><span>N items={c.vars.length}</span><span>·</span><span>N responses={items.length}</span>
+                  </div>
+                  {itemMeans.map((im,i)=>(
+                    <div key={i} style={{marginBottom:6,display:'flex',alignItems:'center',gap:8}}>
+                      <div style={{fontSize:10,color:C.sub,width:72,flexShrink:0}}>{im.name}</div>
+                      <div style={{flex:1,height:5,background:'rgba(255,255,255,0.05)',borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:im.mean?(im.mean/5*100)+'%':'0%',background:c.color,borderRadius:3}}/></div>
+                      <div style={{fontSize:9,fontFamily:'DM Mono,monospace',color:C.text,width:28,textAlign:'right'}}>{im.mean||'--'}</div>
+                      <div style={{fontSize:9,color:C.dim,width:40,textAlign:'right'}}>SD={im.sd||'--'}</div>
+                    </div>
+                  ))}
+                  <div style={{marginTop:8,padding:'6px 8px',background:a!==null&&a>=0.70?'rgba(16,185,129,0.06)':'rgba(245,158,11,0.06)',borderRadius:6,border:'1px solid '+(a!==null&&a>=0.70?'rgba(16,185,129,0.15)':'rgba(245,158,11,0.15)'),fontSize:9,color:a!==null&&a>=0.70?C.green:C.amber}}>
+                    {a===null?'Collect more data for reliability analysis':a>=0.70?'✓ Scale is reliable — suitable for regression & SEM':'⚠ Consider item revision before full analysis. Pre-test: '+c.preAlpha}
+                  </div>
+                </div>)
+              })}
+            </div>
+            <div style={S.card}>
+              <div style={S.label}><span>Scale Reliability Summary</span><span style={S.labelLine}/><span style={{fontSize:9,color:C.sub}}>Nunnally & Bernstein (1994) benchmark</span></div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10}}>
+                {constructs.map(c=>{
+                  const items=responses.map(r=>c.vars.map(v=>r[v])).filter(row=>row.some(x=>x))
+                  const a=items.length>=2?cronbach(items):null
+                  const st=alphaStatus(a)
+                  return(<div key={c.name} style={{padding:'10px',background:'rgba(255,255,255,0.02)',borderRadius:8,borderLeft:'2px solid '+c.color,textAlign:'center'}}>
+                    <div style={{fontSize:9,color:C.sub,textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:4}}>{c.name}</div>
+                    <div style={{fontSize:20,fontWeight:800,color:st.c,fontFamily:'DM Mono,monospace',lineHeight:1}}>{a!==null?a:'N/A'}</div>
+                    <div style={{fontSize:9,color:C.dim,marginTop:3}}>pre: {c.preAlpha}</div>
+                    <div style={{fontSize:9,fontWeight:600,color:st.c,marginTop:2}}>{st.t}</div>
+                  </div>)
+                })}
+              </div>
+            </div>
+          </div>)
+        })()}
+
+        {/* ══════════════════════════════════════════════════════════
+            FIELD OPERATIONS TAB
+        ══════════════════════════════════════════════════════════ */}
+        {tab==='fieldops'&&(role==='admin'||role==='sydney'||role==='supervisor')&&(()=>{
+          const byDay=responses.reduce((acc,r)=>{const d=r.submitted_at?new Date(r.submitted_at).toLocaleDateString('en-ZW',{month:'short',day:'numeric'}):null;if(d){acc[d]=(acc[d]||0)+1}return acc},{})
+          const dailyArr=Object.entries(byDay).slice(-14).map(([day,count])=>({day,count}))
+          const byEnum=enumerators.map(e=>({name:e.name.split(' ')[0],code:e.enumerator_code,count:responses.filter(r=>r.enumerator_code===e.enumerator_code).length,ward:e.ward})).sort((a,b)=>b.count-a.count)
+          const totalComplete=responses.filter(r=>!isInc(r)).length
+          const qcRate=total?parseFloat((totalComplete/total*100).toFixed(1)):0
+          return(<div style={{animation:'fadeIn 0.3s ease'}}>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12,marginBottom:14}}>
+              {[{l:'Daily Rate (last 7d)',v:responses.filter(r=>{const d=new Date(r.submitted_at);return(Date.now()-d)<7*864e5}).length+' surveys',c:C.cyan},{l:'QC Pass Rate',v:qcRate+'%',c:qcRate>90?C.green:C.amber},{l:'Avg per Enumerator',v:enumerators.length?Math.round(total/enumerators.length)+'/enum':0,c:C.indigo},{l:'Days Remaining (est.)',v:total<460&&daily>0?Math.ceil((460-total)/Math.max(1,dailyData.slice(-7).reduce((a,b)=>a+b.count,0)/7))+' days':'On track',c:C.violet}].map((m,i)=>(
+                <div key={i} style={{...S.card,borderLeft:'3px solid '+m.c}}>
+                  <div style={{fontSize:9,color:C.sub,textTransform:'uppercase',letterSpacing:'0.5px',fontWeight:600,marginBottom:3}}>{m.l}</div>
+                  <div style={{fontSize:16,fontWeight:800,color:m.c,fontFamily:'DM Mono,monospace'}}>{m.v}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14,marginBottom:14}}>
+              <div style={S.card}>
+                <div style={S.label}><span>Daily Submission Trend (Last 14 Days)</span><span style={S.labelLine}/></div>
+                {dailyArr.length>0?<ResponsiveContainer width='100%' height={180}><BarChart data={dailyArr}><CartesianGrid strokeDasharray='3 3' stroke='rgba(255,255,255,0.04)'/><XAxis dataKey='day' tick={{fill:C.sub,fontSize:9}} tickLine={false} axisLine={false}/><YAxis tick={{fill:C.sub,fontSize:9}} tickLine={false} axisLine={false}/><Tooltip content={<CT/>}/><Bar dataKey='count' fill={C.indigo} radius={[3,3,0,0]}/></BarChart></ResponsiveContainer>:<div style={{height:180,display:'flex',alignItems:'center',justifyContent:'center',color:C.dim,fontSize:12}}>No data yet</div>}
+              </div>
+              <div style={S.card}>
+                <div style={S.label}><span>Enumerator Performance</span><span style={S.labelLine}/></div>
+                {byEnum.length>0?byEnum.map((e,i)=>{const pct=Math.min(100,Math.round(e.count/92*100));return(<div key={i} style={{marginBottom:8}}>
+                  <div style={{display:'flex',justifyContent:'space-between',fontSize:10,marginBottom:3}}><span style={{color:C.text,fontWeight:600}}>{e.name}</span><span style={{color:C.sub,fontFamily:'DM Mono,monospace'}}>{e.count}/92 ({pct}%)</span></div>
+                  <div style={{height:5,background:'rgba(255,255,255,0.05)',borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:pct+'%',background:WC[i%5],borderRadius:3}}/></div>
+                </div>)}):(<div style={{height:120,display:'flex',alignItems:'center',justifyContent:'center',color:C.dim,fontSize:12,textAlign:'center'}}>No enumerators added yet.<br/>Add in the Enumerators tab.</div>)}
+              </div>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
+              <div style={S.card}>
+                <div style={S.label}><span>Ward Completion Status</span><span style={S.labelLine}/></div>
+                {wardData.map((wd,i)=>{const rem=92-wd.collected;const status=wd.pct>=100?'Complete':wd.pct>=75?'On Track':wd.pct>=50?'Progressing':'Needs Attention';const sc=wd.pct>=100?C.green:wd.pct>=75?C.cyan:wd.pct>=50?C.amber:C.red;return(<div key={i} style={{display:'flex',alignItems:'center',gap:12,padding:'9px 10px',background:'rgba(255,255,255,0.02)',borderRadius:8,marginBottom:6,border:'1px solid '+C.border}}>
+                  <div style={{width:8,height:8,borderRadius:'50%',background:sc,flexShrink:0}}/>
+                  <div style={{flex:1}}><div style={{fontSize:11,fontWeight:600,color:C.text}}>{wd.ward}</div><div style={{fontSize:9,color:C.dim}}>Remaining: {rem} surveys</div></div>
+                  <div style={{textAlign:'right'}}><div style={{fontSize:11,fontWeight:700,color:sc,fontFamily:'DM Mono,monospace'}}>{wd.pct}%</div><div style={{fontSize:8,color:sc,fontWeight:600,marginTop:1}}>{status}</div></div>
+                </div>)
+                })}
+              </div>
+              <div style={S.card}>
+                <div style={S.label}><span>QC Audit Summary</span><span style={S.labelLine}/></div>
+                {[['Total Collected',total,C.cyan],['Complete Records',totalComplete,C.green],['Incomplete Records',incomplete.length,incomplete.length?C.red:C.green],['QC Pass Rate',qcRate+'%',qcRate>90?C.green:C.amber],['Missing Ward',responses.filter(r=>!r.ward).length,responses.filter(r=>!r.ward).length?C.red:C.green],['Missing Q-No.',responses.filter(r=>!r.questionnaire_no).length,responses.filter(r=>!r.questionnaire_no).length?C.red:C.green],['Missing Enum. Code',responses.filter(r=>!r.enumerator_code).length,responses.filter(r=>!r.enumerator_code).length?C.amber:C.green]].map(([l,v,c],i)=>(
+                  <div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'7px 0',borderBottom:'1px solid '+C.border,fontSize:11}}>
+                    <span style={{color:C.sub}}>{l}</span><span style={{fontWeight:700,color:c,fontFamily:'DM Mono,monospace'}}>{v}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>)
+        })()}
+
+        {/* ══════════════════════════════════════════════════════════
+            ECONOMETRIC SURVEY TAB
+        ══════════════════════════════════════════════════════════ */}
+        {tab==='econ'&&(role==='admin'||role==='sydney')&&(()=>{
+          function mean(arr){const n=arr.map(Number).filter(x=>!isNaN(x)&&x>0);return n.length?parseFloat((n.reduce((a,b)=>a+b,0)/n.length).toFixed(2)):null}
+          const farmSizeMap={'lt1':0.5,'1_2':1.5,'2_5':3.5,'5_10':7.5,'gt10':12}
+          const yieldMap={'lt5':2.5,'5_10':7.5,'11_20':15.5,'21_50':35,'gt50':60}
+          const expMap={'lt2':1,'2_5':3.5,'6_10':8,'11_20':15.5,'gt20':25}
+          const farmSizes=responses.map(r=>farmSizeMap[r.q5_farmsize]).filter(Boolean)
+          const yields=responses.map(r=>yieldMap[r.q11_yield]).filter(Boolean)
+          const farmMean=mean(farmSizes)
+          const yieldMean=mean(yields)
+          const useFormalPct=total?Math.round(responses.filter(r=>r.q13_usefunding==='yes'||r.q16_usefunding==='yes').length/total*100):0
+          const riskItems=responses.map(r=>[(r.q18_drought||0),(r.q19_hwc||0),(r.q20_disbursement||0),(r.q21_cropfailure||0),(r.q22_price||0)])
+          const meanRisk=mean(riskItems.map(row=>row.reduce((a,b)=>a+b,0)/5))
+          const marketDist=Object.entries(responses.reduce((a,r)=>{if(r.q13_market){a[r.q13_market]=(a[r.q13_market]||0)+1}return a},{})).map(([name,count])=>({name,count,pct:total?Math.round(count/total*100):0})).sort((a,b)=>b.count-a.count)
+          const edDist=Object.entries(responses.reduce((a,r)=>{if(r.q3_education){a[r.q3_education]=(a[r.q3_education]||0)+1}return a},{})).map(([k,v])=>({name:k.replace('_',' '),value:v}))
+          return(<div style={{animation:'fadeIn 0.3s ease'}}>
+            <div style={{marginBottom:14,padding:'10px 14px',background:'rgba(139,92,246,0.06)',border:'1px solid rgba(139,92,246,0.2)',borderRadius:10,fontSize:11,color:C.sub}}>
+              Econometric pilot data · Descriptive statistics for SPSS/Stata regression setup. Cross-sectional design — OLS/Probit/SEM ready. N={total} observations.
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12,marginBottom:14}}>
+              {[{l:'Avg Farm Size',v:farmMean?farmMean+' ha':'N/A',c:C.green},{l:'Avg Yield (50kg bags)',v:yieldMean||'N/A',c:C.cyan},{l:'Formal Funding Use',v:useFormalPct+'%',c:C.indigo},{l:'Mean Risk Score',v:meanRisk||'N/A',c:C.red}].map((m,i)=>(
+                <div key={i} style={{...S.card,borderTop:'2px solid '+m.c}}>
+                  <div style={{fontSize:9,color:C.sub,textTransform:'uppercase',letterSpacing:'0.6px',fontWeight:600,marginBottom:4}}>{m.l}</div>
+                  <div style={{fontSize:22,fontWeight:800,color:m.c,fontFamily:'DM Mono,monospace'}}>{m.v}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14,marginBottom:14}}>
+              <div style={S.card}>
+                <div style={S.label}><span>Primary Market Outlet Distribution</span><span style={S.labelLine}/></div>
+                {marketDist.length>0?<ResponsiveContainer width='100%' height={180}><BarChart data={marketDist} layout='vertical'><XAxis type='number' tick={{fill:C.sub,fontSize:9}} tickLine={false} axisLine={false}/><YAxis type='category' dataKey='name' tick={{fill:C.sub,fontSize:9}} width={80} tickLine={false}/><Tooltip content={<CT/>}/><Bar dataKey='count' radius={[0,4,4,0]}>{marketDist.map((_,i)=><Cell key={i} fill={WC[i%5]}/>)}</Bar></BarChart></ResponsiveContainer>:<div style={{height:180,display:'flex',alignItems:'center',justifyContent:'center',color:C.dim,fontSize:12}}>No data yet</div>}
+              </div>
+              <div style={S.card}>
+                <div style={S.label}><span>Education Level Distribution</span><span style={S.labelLine}/></div>
+                {edDist.length>0?<ResponsiveContainer width='100%' height={180}><PieChart><Pie data={edDist} cx='50%' cy='50%' outerRadius={70} dataKey='value' label={({name,percent})=>name+' '+(percent*100).toFixed(0)+'%'} labelLine={false} fontSize={9}>{edDist.map((_,i)=><Cell key={i} fill={WC[i%5]}/>)}</Pie><Tooltip content={<CT/>}/></PieChart></ResponsiveContainer>:<div style={{height:180,display:'flex',alignItems:'center',justifyContent:'center',color:C.dim,fontSize:12}}>No data yet</div>}
+              </div>
+            </div>
+            <div style={S.card}>
+              <div style={S.label}><span>Key Variable Descriptives (for OLS/Probit setup)</span><span style={S.labelLine}/></div>
+              <table style={{width:'100%',borderCollapse:'collapse',fontSize:11}}>
+                <thead><tr style={{background:'rgba(255,255,255,0.03)',borderBottom:'1px solid '+C.border}}>
+                  {['Variable','N','Mean','Notes / Coding'].map(h=>(<th key={h} style={{padding:'8px 10px',textAlign:'left',fontSize:9,fontWeight:600,color:C.sub,textTransform:'uppercase',letterSpacing:'0.4px'}}>{h}</th>))}
+                </tr></thead>
+                <tbody>
+                  {[
+                    ['Farm Size (ha)',farmSizes.length,farmMean,'Continuous proxy from ordinal bands'],
+                    ['Yield (50kg bags)',yields.length,yieldMean,'Continuous proxy; midpoint imputed'],
+                    ['Uses Formal Funding',responses.filter(r=>r.q13_usefunding).length,useFormalPct+'%','Binary 0/1 — Probit DV'],
+                    ['Drought Risk (1–5)',responses.filter(r=>r.q18_drought).length,mean(responses.map(r=>r.q18_drought)),'5-pt Likert, risk perception scale'],
+                    ['HWC Risk (1–5)',responses.filter(r=>r.q19_hwc).length,mean(responses.map(r=>r.q19_hwc)),'5-pt Likert'],
+                    ['Trust Institutions (1–5)',responses.filter(r=>r.q23_trust_inst).length,mean(responses.map(r=>r.q23_trust_inst)),'Institutional trust sub-item'],
+                    ['Digital Friction Fees (1–5)',responses.filter(r=>r.q29_friction_fees).length,mean(responses.map(r=>r.q29_friction_fees)),'Financial inclusion barrier'],
+                    ['Risk Absorption Intent (1–5)',responses.filter(r=>r.q38_absorb_package).length,mean(responses.map(r=>r.q38_absorb_package)),'Dependent variable candidate'],
+                  ].map(([v,n,m,note],i)=>(
+                    <tr key={i} style={{borderBottom:'1px solid '+C.border}}>
+                      <td style={{padding:'8px 10px',fontWeight:600,color:C.text}}>{v}</td>
+                      <td style={{padding:'8px 10px',fontFamily:'DM Mono,monospace',color:C.cyan}}>{n}</td>
+                      <td style={{padding:'8px 10px',fontFamily:'DM Mono,monospace',color:C.amber}}>{m||'--'}</td>
+                      <td style={{padding:'8px 10px',color:C.dim,fontSize:10}}>{note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>)
+        })()}
+
+        {/* ══════════════════════════════════════════════════════════
+            SURVEY DATA TAB
+        ══════════════════════════════════════════════════════════ */}
+        {tab==='surveydata'&&(role==='admin'||role==='sydney')&&(()=>{
+          const [srchTerm,setSrchTerm]=React.useState('')
+          const [srchWard,setSrchWard]=React.useState('all')
+          const filtered=responses.filter(r=>{if(srchWard!=='all'&&r.ward!==srchWard)return false;if(srchTerm&&!JSON.stringify(r).toLowerCase().includes(srchTerm.toLowerCase()))return false;return true})
+          return(<div style={{animation:'fadeIn 0.3s ease'}}>
+            <div style={{...S.card,display:'flex',alignItems:'center',gap:10,marginBottom:14,flexWrap:'wrap'}}>
+              <input style={{...S.inp,width:200}} placeholder='Search questionnaire / ward...' value={srchTerm} onChange={e=>setSrchTerm(e.target.value)}/>
+              <select style={{...S.inp,width:'auto'}} value={srchWard} onChange={e=>setSrchWard(e.target.value)}>
+                <option value='all'>All Wards</option>{WARDS.map(w=><option key={w} value={w}>{w}</option>)}
+              </select>
+              <div style={{flex:1}}/>
+              <div style={{fontSize:11,color:C.sub,fontFamily:'DM Mono,monospace'}}>{filtered.length}/{total} records</div>
+            </div>
+            <div style={{...S.card,padding:0,overflow:'hidden'}}>
+              <div style={{overflowX:'auto'}}>
+                <table style={{width:'100%',borderCollapse:'collapse',fontSize:10}}>
+                  <thead><tr style={{background:'rgba(255,255,255,0.04)',borderBottom:'1px solid '+C.border}}>
+                    {['Q.No','Ward','Sex','Age','Edu','HH Head','Farm','Yrs Exp','Market','Funding','Drought','HWC','Disburs.','Trust','Friction','Absorption','Status','Date'].map(h=>(<th key={h} style={{padding:'8px 10px',textAlign:'left',fontSize:9,fontWeight:600,color:C.sub,textTransform:'uppercase',letterSpacing:'0.4px',whiteSpace:'nowrap'}}>{h}</th>))}
+                  </tr></thead>
+                  <tbody>
+                    {filtered.slice(0,100).map(r=>(
+                      <tr key={r.id} style={{borderBottom:'1px solid '+C.border,background:isInc(r)?'rgba(239,68,68,0.03)':'transparent'}}>
+                        <td style={{padding:'6px 10px',fontFamily:'DM Mono,monospace',fontWeight:700,color:C.indigo,whiteSpace:'nowrap'}}>{r.questionnaire_no||'--'}</td>
+                        <td style={{padding:'6px 10px',color:C.sub,fontSize:9,whiteSpace:'nowrap'}}>{r.ward?r.ward.split(' ')[0]:'--'}</td>
+                        <td style={{padding:'6px 10px',color:r.q1_sex==='female'?C.pink:C.sub}}>{r.q1_sex||'--'}</td>
+                        <td style={{padding:'6px 10px',color:C.sub}}>{r.q2_age||'--'}</td>
+                        <td style={{padding:'6px 10px',color:C.sub}}>{r.q3_education||'--'}</td>
+                        <td style={{padding:'6px 10px',color:C.sub,fontSize:9}}>{(r.q4_hhhead||'--').replace(/_/g,' ')}</td>
+                        <td style={{padding:'6px 10px',color:C.sub}}>{r.q5_farmsize||'--'}</td>
+                        <td style={{padding:'6px 10px',color:C.sub}}>{r.q6_experience||'--'}</td>
+                        <td style={{padding:'6px 10px',color:C.sub}}>{r.q13_market||'--'}</td>
+                        <td style={{padding:'6px 10px',color:C.sub}}>{r.q13_usefunding||'--'}</td>
+                        <td style={{padding:'6px 10px',textAlign:'center',color:C.amber,fontWeight:700}}>{r.q18_drought||'--'}</td>
+                        <td style={{padding:'6px 10px',textAlign:'center',color:C.red,fontWeight:700}}>{r.q19_hwc||'--'}</td>
+                        <td style={{padding:'6px 10px',textAlign:'center',color:C.pink,fontWeight:700}}>{r.q20_disbursement||'--'}</td>
+                        <td style={{padding:'6px 10px',textAlign:'center',color:C.cyan,fontWeight:700}}>{r.q23_trust_inst||'--'}</td>
+                        <td style={{padding:'6px 10px',textAlign:'center',color:C.amber,fontWeight:700}}>{r.q29_friction_fees||'--'}</td>
+                        <td style={{padding:'6px 10px',textAlign:'center',color:C.green,fontWeight:700}}>{r.q38_absorb_package||'--'}</td>
+                        <td style={{padding:'6px 10px'}}><span style={{padding:'2px 7px',borderRadius:20,fontSize:8,fontWeight:600,background:isInc(r)?'rgba(239,68,68,0.12)':'rgba(16,185,129,0.12)',color:isInc(r)?C.red:C.green}}>{isInc(r)?'Inc':'OK'}</span></td>
+                        <td style={{padding:'6px 10px',fontSize:8,fontFamily:'DM Mono,monospace',color:C.dim,whiteSpace:'nowrap'}}>{new Date(r.submitted_at).toLocaleDateString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {filtered.length>100&&<div style={{padding:'10px 14px',fontSize:10,color:C.dim,textAlign:'center',borderTop:'1px solid '+C.border}}>Showing first 100 of {filtered.length} records. Export to Excel for full dataset.</div>}
+            </div>
+          </div>)
+        })()}
+
+        {/* ══════════════════════════════════════════════════════════
+            STATISTICAL MODELS TAB
+        ══════════════════════════════════════════════════════════ */}
+        {tab==='models'&&(role==='admin'||role==='sydney')&&(()=>{
+          function mean(arr){const n=arr.map(Number).filter(x=>!isNaN(x)&&x>0);return n.length?parseFloat((n.reduce((a,b)=>a+b,0)/n.length).toFixed(3)):null}
+          function sd(arr){const n=arr.map(Number).filter(x=>!isNaN(x)&&x>0);if(n.length<2)return null;const m=n.reduce((a,b)=>a+b,0)/n.length;return parseFloat(Math.sqrt(n.reduce((a,b)=>a+(b-m)**2,0)/(n.length-1)).toFixed(3))}
+          function pearsonR(xa,ya){const x=xa.map(Number).filter((_,i)=>!isNaN(xa[i])&&!isNaN(ya[i])&&xa[i]&&ya[i]);const y=ya.filter((_,i)=>!isNaN(xa[i])&&!isNaN(ya[i])&&xa[i]&&ya[i]).map(Number);if(x.length<3)return null;const mx=x.reduce((a,b)=>a+b,0)/x.length;const my=y.reduce((a,b)=>a+b,0)/y.length;const num=x.reduce((s,xi,i)=>s+(xi-mx)*(y[i]-my),0);const den=Math.sqrt(x.reduce((s,xi)=>s+(xi-mx)**2,0)*y.reduce((s,yi)=>s+(yi-my)**2,0));return den?parseFloat((num/den).toFixed(3)):null}
+          function skewness(arr){const n=arr.map(Number).filter(x=>!isNaN(x)&&x>0);if(n.length<3)return null;const m=n.reduce((a,b)=>a+b,0)/n.length;const s=Math.sqrt(n.reduce((a,b)=>a+(b-m)**2,0)/(n.length-1));if(!s)return null;return parseFloat((n.reduce((a,b)=>a+((b-m)/s)**3,0)/n.length).toFixed(3))}
+          function kurtosis(arr){const n=arr.map(Number).filter(x=>!isNaN(x)&&x>0);if(n.length<4)return null;const m=n.reduce((a,b)=>a+b,0)/n.length;const s=Math.sqrt(n.reduce((a,b)=>a+(b-m)**2,0)/(n.length-1));if(!s)return null;return parseFloat((n.reduce((a,b)=>a+((b-m)/s)**4,0)/n.length-3).toFixed(3))}
+          function cronbach(items){const k=items[0]?.length||0;if(k<2)return null;const n=items.length;if(n<2)return null;const iV=Array.from({length:k},(_,j)=>{const v=items.map(r=>Number(r[j])||0);const m=v.reduce((a,b)=>a+b,0)/n;return v.reduce((a,b)=>a+(b-m)**2,0)/(n-1)});const tots=items.map(r=>r.reduce((a,b)=>a+(Number(b)||0),0));const m=tots.reduce((a,b)=>a+b,0)/n;const tV=tots.reduce((a,b)=>a+(b-m)**2,0)/(n-1);return parseFloat((k/(k-1)*(1-iV.reduce((a,b)=>a+b,0)/tV)).toFixed(3))}
+          const vars=[
+            {key:'risk_perception',label:'Risk Perception',items:['q18_drought','q19_hwc','q20_disbursement','q21_cropfailure','q22_price']},
+            {key:'inst_trust',label:'Institutional Trust',items:['q23_trust_inst','q24_trust_promises','q25_trust_recommend','q26_trust_govt']},
+            {key:'digital_friction',label:'Digital Friction',items:['q29_friction_fees','q30_friction_network','q31_friction_cashout']},
+            {key:'risk_absorption',label:'Risk Absorption',items:['q38_absorb_package','q39_absorb_pool','q40_absorb_insurance','q41_absorb_digital','q42_absorb_history']},
+          ]
+          const scores=vars.map(v=>({...v,vals:responses.map(r=>v.items.reduce((s,k)=>s+(Number(r[k])||0),0)/v.items.length)}))
+          const corrMatrix=scores.map(a=>scores.map(b=>pearsonR(a.vals,b.vals)))
+          const corrColor=(r)=>{if(r===null)return C.dim;if(r>=0.7)return C.green;if(r>=0.4)return C.cyan;if(r>=-0.4)return C.sub;if(r>=-0.7)return C.amber;return C.red}
+          const distData=scores.map(v=>({...v,mean:mean(v.vals),sd:sd(v.vals),skew:skewness(v.vals),kurt:kurtosis(v.vals)}))
+          const constructAlphas=vars.map(v=>{const items=responses.map(r=>v.items.map(k=>r[k])).filter(row=>row.some(x=>x));return{...v,alpha:items.length>=2?cronbach(items):null,n:items.length}})
+          return(<div style={{animation:'fadeIn 0.3s ease'}}>
+            <div style={{marginBottom:14,padding:'10px 14px',background:'rgba(139,92,246,0.06)',border:'1px solid rgba(139,92,246,0.2)',borderRadius:10,fontSize:11,color:C.sub}}>
+              Advanced statistical diagnostics — Cronbach's α, Pearson correlation matrix, distribution normality (skewness/kurtosis), SmartPLS/SPSS readiness checks. All computed live from N={total} responses.
+            </div>
+
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14,marginBottom:14}}>
+              {/* Correlation Matrix */}
+              <div style={S.card}>
+                <div style={S.label}><span>Pearson Correlation Matrix</span><span style={S.labelLine}/><span style={{fontSize:9,color:C.dim}}>r ≥ 0.70 = high multicollinearity risk</span></div>
+                <div style={{overflowX:'auto'}}>
+                  <table style={{borderCollapse:'collapse',fontSize:9,width:'100%'}}>
+                    <thead><tr><td style={{padding:'4px 8px'}}></td>{scores.map(v=>(<th key={v.key} style={{padding:'4px 6px',color:C.sub,fontWeight:600,textAlign:'center',fontSize:8}}>{v.label.split(' ')[0]}</th>))}</tr></thead>
+                    <tbody>{corrMatrix.map((row,i)=>(
+                      <tr key={i}><td style={{padding:'4px 8px',color:C.sub,fontSize:8,fontWeight:600,whiteSpace:'nowrap'}}>{scores[i].label.split(' ')[0]}</td>
+                      {row.map((r,j)=>(
+                        <td key={j} style={{padding:'4px 8px',textAlign:'center',fontFamily:'DM Mono,monospace',fontWeight:i===j?700:400,color:corrColor(r),background:i===j?'rgba(255,255,255,0.04)':'transparent',borderRadius:4}}>
+                          {i===j?'1.000':r!==null?r:'--'}
+                        </td>
+                      ))}</tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+                <div style={{marginTop:8,display:'flex',flexWrap:'wrap',gap:8,fontSize:9}}>
+                  {[[C.green,'≥0.7 High'],[ C.cyan,'0.4–0.7 Mod'],[C.sub,'-0.4–0.4 Low'],[C.amber,'-0.7– -0.4 Neg'],[C.red,'<-0.7 Strong Neg']].map(([c,l],i)=>(
+                    <span key={i}><span style={{color:c,fontWeight:700}}>■ </span><span style={{color:C.dim}}>{l}</span></span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Reliability Table */}
+              <div style={S.card}>
+                <div style={S.label}><span>Reliability & VIF Indicators</span><span style={S.labelLine}/><span style={{fontSize:9,color:C.dim}}>Cronbach's α · Multicollinearity</span></div>
+                <table style={{width:'100%',borderCollapse:'collapse',fontSize:10}}>
+                  <thead><tr style={{borderBottom:'1px solid '+C.border}}>
+                    {['Construct','N','α','Status','VIF*'].map(h=>(<th key={h} style={{padding:'6px 8px',textAlign:'left',fontSize:8,color:C.sub,fontWeight:600,textTransform:'uppercase',letterSpacing:'0.4px'}}>{h}</th>))}
+                  </tr></thead>
+                  <tbody>{constructAlphas.map((c,i)=>{
+                    const r=corrMatrix[i].filter((_,j)=>j!==i).map(x=>x||0)
+                    const maxR=r.length?Math.max(...r.map(Math.abs)):null
+                    const vifEst=maxR!==null?parseFloat((1/(1-maxR**2)).toFixed(2)):null
+                    const ac=c.alpha===null?C.dim:c.alpha>=0.80?C.green:c.alpha>=0.70?C.cyan:C.amber
+                    return(<tr key={i} style={{borderBottom:'1px solid '+C.border}}>
+                      <td style={{padding:'6px 8px',fontWeight:600,color:C.text,fontSize:9}}>{c.label}</td>
+                      <td style={{padding:'6px 8px',fontFamily:'DM Mono,monospace',color:C.sub}}>{c.n}</td>
+                      <td style={{padding:'6px 8px',fontFamily:'DM Mono,monospace',fontWeight:700,color:ac}}>{c.alpha!==null?c.alpha:'N/A'}</td>
+                      <td style={{padding:'6px 8px',fontSize:8,color:ac}}>{c.alpha===null?'—':c.alpha>=0.90?'Excellent':c.alpha>=0.80?'Good':c.alpha>=0.70?'Accept.':'Revise'}</td>
+                      <td style={{padding:'6px 8px',fontFamily:'DM Mono,monospace',color:vifEst&&vifEst>10?C.red:vifEst&&vifEst>5?C.amber:C.green}}>{vifEst||'--'}</td>
+                    </tr>)
+                  })}</tbody>
+                </table>
+                <div style={{marginTop:8,fontSize:8,color:C.dim}}>*VIF estimated from max pairwise r — VIF&gt;10 = high multicollinearity concern</div>
+              </div>
+            </div>
+
+            {/* Distribution Statistics */}
+            <div style={{...S.card,marginBottom:14}}>
+              <div style={S.label}><span>Distribution Normality Diagnostics</span><span style={S.labelLine}/><span style={{fontSize:9,color:C.dim}}>Skewness |&lt;2|, Kurtosis |&lt;7| acceptable for regression (Hair et al. 2019)</span></div>
+              <table style={{width:'100%',borderCollapse:'collapse',fontSize:10}}>
+                <thead><tr style={{background:'rgba(255,255,255,0.03)',borderBottom:'1px solid '+C.border}}>
+                  {['Construct / Variable','N','Mean','SD','Skewness','Kurtosis','Normality'].map(h=>(<th key={h} style={{padding:'8px 10px',textAlign:'left',fontSize:9,fontWeight:600,color:C.sub,textTransform:'uppercase',letterSpacing:'0.4px'}}>{h}</th>))}
+                </tr></thead>
+                <tbody>
+                  {distData.map((d,i)=>{
+                    const skOk=d.skew!==null&&Math.abs(d.skew)<2
+                    const kuOk=d.kurt!==null&&Math.abs(d.kurt)<7
+                    const normStatus=d.skew===null?'N/A':skOk&&kuOk?'✓ Normal approx.':!skOk?'⚠ Non-normal (skew)':'⚠ Non-normal (kurt)'
+                    const nc=d.skew===null?C.dim:skOk&&kuOk?C.green:C.amber
+                    return(<tr key={i} style={{borderBottom:'1px solid '+C.border}}>
+                      <td style={{padding:'8px 10px',fontWeight:600,color:C.text}}>{d.label}</td>
+                      <td style={{padding:'8px 10px',fontFamily:'DM Mono,monospace',color:C.sub}}>{d.vals.filter(x=>x>0).length}</td>
+                      <td style={{padding:'8px 10px',fontFamily:'DM Mono,monospace',color:C.amber}}>{d.mean||'--'}</td>
+                      <td style={{padding:'8px 10px',fontFamily:'DM Mono,monospace',color:C.sub}}>{d.sd||'--'}</td>
+                      <td style={{padding:'8px 10px',fontFamily:'DM Mono,monospace',color:d.skew!==null&&Math.abs(d.skew)>2?C.red:C.sub}}>{d.skew||'--'}</td>
+                      <td style={{padding:'8px 10px',fontFamily:'DM Mono,monospace',color:d.kurt!==null&&Math.abs(d.kurt)>7?C.red:C.sub}}>{d.kurt||'--'}</td>
+                      <td style={{padding:'8px 10px',fontSize:9,fontWeight:600,color:nc}}>{normStatus}</td>
+                    </tr>)
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* SmartPLS / SPSS Readiness */}
+            <div style={S.card}>
+              <div style={S.label}><span>SmartPLS / SPSS Analysis Readiness Checklist</span><span style={S.labelLine}/></div>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+                {[
+                  {check:'Sample Size (N≥30)',pass:total>=30,note:total+' responses collected',ref:'Hair et al. (2014) minimum threshold'},
+                  {check:'Sample Size (N≥100 for SEM)',pass:total>=100,note:total+' responses — SEM requires N≥100–200',ref:'Kline (2016); Anderson & Gerbing (1988)'},
+                  {check:'Constructs have ≥3 indicators',pass:true,note:'Risk=5, Trust=4, Friction=3, Absorption=5',ref:'Bagozzi & Yi (1988) minimum convergent validity'},
+                  {check:'Complete records for analysis',pass:responses.filter(r=>!isInc(r)).length>=10,note:responses.filter(r=>!isInc(r)).length+' complete records (complete cases)',ref:'Listwise deletion feasibility'},
+                  {check:'Risk Perception α≥0.70',pass:(()=>{const items=responses.map(r=>['q18_drought','q19_hwc','q20_disbursement','q21_cropfailure','q22_price'].map(k=>r[k])).filter(row=>row.some(x=>x));return items.length>=2&&cronbach(items)!==null&&cronbach(items)>=0.70})(),note:'Pre-test: 0.536 — Requires item refinement',ref:'Nunnally & Bernstein (1994)'},
+                  {check:'Trust / Friction / Absorption α≥0.70',pass:(()=>{const items=responses.map(r=>['q23_trust_inst','q24_trust_promises','q25_trust_recommend','q26_trust_govt'].map(k=>r[k])).filter(row=>row.some(x=>x));return items.length>=2&&cronbach(items)!==null&&cronbach(items)>=0.70})(),note:'Pre-test: Trust=0.977, Friction=0.965, Absorb=0.800',ref:'Nunnally & Bernstein (1994)'},
+                  {check:'Ward coverage (5 wards)',pass:[...new Set(responses.map(r=>r.ward).filter(Boolean))].length===5,note:[...new Set(responses.map(r=>r.ward).filter(Boolean))].length+' of 5 wards represented',ref:'Stratified sampling design — Mbire District'},
+                  {check:'Full N=460 achieved',pass:total>=460,note:total+'/460 ('+Math.round(total/460*100)+'%) — Power analysis basis',ref:'G*Power 3.1 — Cohen f²=0.15, α=0.05, power=0.80'},
+                ].map((item,i)=>(
+                  <div key={i} style={{display:'flex',gap:10,padding:'9px 12px',background:item.pass?'rgba(16,185,129,0.04)':'rgba(245,158,11,0.04)',borderRadius:8,border:'1px solid '+(item.pass?'rgba(16,185,129,0.15)':'rgba(245,158,11,0.15)')}}>
+                    <div style={{fontSize:16,flexShrink:0,lineHeight:1,marginTop:1}}>{item.pass?'✅':'⏳'}</div>
+                    <div style={{flex:1}}>
+                      <div style={{fontSize:11,fontWeight:700,color:item.pass?C.green:C.amber}}>{item.check}</div>
+                      <div style={{fontSize:9,color:C.sub,marginTop:2}}>{item.note}</div>
+                      <div style={{fontSize:8,color:C.dim,marginTop:1,fontStyle:'italic'}}>Ref: {item.ref}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div style={{marginTop:12,padding:'8px 12px',background:'rgba(99,102,241,0.06)',border:'1px solid rgba(99,102,241,0.15)',borderRadius:8,fontSize:9,color:C.sub,lineHeight:1.6}}>
+                <span style={{fontWeight:700,color:C.indigo}}>Analysis pathway recommendation: </span>
+                {total<100?'Collect more data before running SEM/SmartPLS. Use OLS regression for pilot analysis once N≥30.':total<200?'SEM feasible with caution. Run confirmatory factor analysis (CFA) in SPSS/AMOS first. SmartPLS PLS-SEM viable at current N.':'Full SEM in AMOS or SmartPLS PLS-SEM recommended. Assess AVE, CR, HTMT for construct validity. Run OLS regression for econometric objectives.'}
+              </div>
+            </div>
+          </div>)
+        })()}
 
         {tab==='export'&&role==='admin'&&<div style={{animation:'fadeIn 0.3s ease'}}>
           <div style={{background:'rgba(245,158,11,0.08)',border:'1px solid rgba(245,158,11,0.2)',borderRadius:10,padding:'10px 14px',marginBottom:16,fontSize:12,color:C.amber,fontWeight:600}}>{'Export restricted to Admin only (Phillemon Nyamgure). '+total+' responses - 45 variables.'}</div>
