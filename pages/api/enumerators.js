@@ -14,9 +14,18 @@ export default async function handler(req, res) {
   const db = getDb()
 
   if (req.method === 'GET') {
+    const table = req.query.table
+
+    // Fetch responses table if requested
+    if (table === 'responses') {
+      const { data, error } = await db.from('responses').select('*').order('submitted_at', { ascending: false })
+      if (error) return res.status(400).json({ error: error.message })
+      return res.status(200).json({ data: data || [] })
+    }
+
     // Fetch enumerators — try enumerators table first, fall back to users
     let { data, error } = await db.from('enumerators').select('*').order('name', { ascending: true })
-    if (error && (error.code === '42P01' || error.message.includes('relation'))) {
+    if (error && (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist'))) {
       // Table doesn't exist, try users table
       const r2 = await db.from('users').select('*').eq('role', 'enumerator')
       data = r2.data; error = r2.error

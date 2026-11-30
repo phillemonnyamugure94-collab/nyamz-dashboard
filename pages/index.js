@@ -60,17 +60,23 @@ export default function Home() {
   const [fWard,setFWard]=useState('all')
   const [fStatus,setFStatus]=useState('all')
   const [toast,setToast]=useState(null)
+  const [dbStatus,setDbStatus]=useState('connecting') // 'connecting' | 'ok' | 'error'
 
-  const showToast=useCallback((msg,type='success')=>{setToast({msg,type});setTimeout(()=>setToast(null),3500)},[]) 
+  const showToast=useCallback((msg,type='success')=>{setToast({msg,type});setTimeout(()=>setToast(null),3500)},[])
 
   const fetchData=useCallback(async()=>{
-    // Fetch responses via Supabase client directly (read-only, usually works)
+    // Fetch responses via API route — server-side, bypasses CORS/RLS
     try{
-      const {data:r,error:re}=await supabase.from('responses').select('*').order('submitted_at',{ascending:false})
-      if(re)console.error('responses fetch error:',re)
-      else if(r)setResponses(r)
-    }catch(e){console.error('responses fetch exception:',e)}
-    // Fetch enumerators via API route (handles missing table gracefully)
+      const resp=await fetch('/api/enumerators?table=responses')
+      if(resp.ok){
+        const json=await resp.json()
+        if(json.data){setResponses(json.data);setDbStatus('ok')}
+      }else{
+        setDbStatus('error')
+        console.error('responses API error:',resp.status)
+      }
+    }catch(e){setDbStatus('error');console.error('responses fetch exception:',e)}
+    // Fetch enumerators via API route
     try{
       const resp=await fetch('/api/enumerators')
       if(resp.ok){const json=await resp.json();if(json.data)setUsers(json.data)}
@@ -548,8 +554,8 @@ export default function Home() {
           <div>
             <div style={{fontSize:13,fontWeight:700,color:C.text}}>Mazambara PhD - Live Dashboard</div>
             <div style={{fontSize:10,color:C.dim,marginTop:1,display:'flex',alignItems:'center',gap:5}}>
-              <span style={{width:5,height:5,borderRadius:'50%',background:C.green,display:'inline-block'}}/>
-              {'Live - '+total+' of 460 - Mbire District, Zimbabwe'}
+              <span style={{width:5,height:5,borderRadius:'50%',background:dbStatus==='ok'?C.green:dbStatus==='error'?C.red:C.amber,display:'inline-block'}}/>
+              {dbStatus==='connecting'?'Connecting to database…':dbStatus==='error'?'DB connection error — check Supabase':'Live - '+total+' of 460 - Mbire District, Zimbabwe'}
             </div>
           </div>
         </div>
