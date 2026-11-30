@@ -52,6 +52,7 @@ export default function Home() {
   const [users,setUsers]=useState([])
   const [form,setForm]=useState({q14_models:[]})
   const [submitStatus,setSubmitStatus]=useState('')
+  const [submitting,setSubmitting]=useState(false)
   const [newEnum,setNewEnum]=useState({name:'',email:'',ward:''})
   const [showAddEnum,setShowAddEnum]=useState(false)
   const [deleteModal,setDeleteModal]=useState(null)
@@ -116,7 +117,11 @@ export default function Home() {
 
   async function submitForm(e){
     e.preventDefault()
-    if(!form.ward||!form.questionnaire_no){setSubmitStatus('error:Fill in Ward and Questionnaire Number');return}
+    if(submitting)return
+    setSubmitting(true)
+    if(!form.ward){setSubmitStatus('error:Please select a Ward / Sarudza Divi rekurima');return}
+    if(!form.questionnaire_no){setSubmitStatus('error:Please enter a Questionnaire Number / Nyora Nhamba yefomu');return}
+    if(!form.enumerator_code){setSubmitStatus('error:Please enter your Enumerator Code / Nyora Kodhi yemuverengeri (Q45)');return}
     const payload={
       questionnaire_no:form.questionnaire_no,
       ward:form.ward,
@@ -211,6 +216,7 @@ export default function Home() {
     }catch(err){
       setSubmitStatus('error:Connection error - check internet')
     }
+    setSubmitting(false)
     setTimeout(()=>setSubmitStatus(''),6000)
   }
 
@@ -438,7 +444,7 @@ export default function Home() {
             <QLabel qn='44c' en='Hammer mill cross-reference verified against logbook?' sh='Girinzi rakayananisirwa nelogbook?'/><RG id='q44c_mill_verified' opts={[['verified','Verified — matches logbook','Yakayananisirwa'],['not_verified','Not verified — no logbook access','Isina kuyananisirwa'],['na','N/A — farmer does not use mill','Haina kubata']]}/>
             <QLabel qn='44d' en='Day-3 zero-variance audit status (for supervisor review)' sh='Mamiriro ekuyeresa kusiyana-siyana pazuva rechitatu (supervisor aone):'/><RG id='q44d_audit_flag' opts={[['clean','Clean — no flags','Isina chirevo'],['flag_review','Flagged — under review','Yakaburitswa — ichionekwa'],['flag_retrain','Flagged — enumerator retrained','Yakaburitswa — muverengeri adzidziswa zvakare']]}/>
             <div style={{marginTop:10}}><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Q45. Enumerator code / Kodhi yemuverengeri</label><input style={S.inp} placeholder='e.g. ENUM-W1-001' value={form.enumerator_code||''} onChange={e=>setF('enumerator_code',e.target.value)}/></div>
-            <button type='submit' style={{...S.btn(C.indigo),width:'100%',padding:13,fontSize:14,borderRadius:12,marginTop:10}}>Submit Response / Tumira Mhinduro</button>
+            <button type='submit' disabled={submitting} style={{...S.btn(C.indigo),width:'100%',padding:13,fontSize:14,borderRadius:12,marginTop:10,opacity:submitting?0.7:1,cursor:submitting?'not-allowed':'pointer'}}>{submitting?'Saving… / Kuchengetwa…':'Submit Response / Tumira Mhinduro'}</button>
           </form>
         </div>}
 
