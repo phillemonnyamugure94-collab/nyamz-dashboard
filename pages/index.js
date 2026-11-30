@@ -197,11 +197,14 @@ export default function Home() {
     }
     const newCols=['q8_seedvariety','q9_prodmethod','q10_landprop','q14_pricefluc','q19_fundstage','q30_landowner','q37_cropinsurance','q39_history','q40_cooperation','q41_dwelling','q15b_input_receipt_date','q15c_first_rains_date','q15d_hammer_mill','q15e_stover_use','q15f_stover_income','q20b_land_tenure','q20c_land_title_credit','q26b_trust2','q26c_trust3','q32b_ecocash_fees','q32c_network_down','q32d_cash_liquidity','q37b_gmb_cardholder','q37c_cash_recipient','q37d_income_decision','q44b_lat','q44b_lon','q44b_acc','q44c_mill_verified','q44d_audit_flag']
     async function tryInsert(p){
-      const {data,error}=await supabase.from('responses').insert([p]).select()
-      return {data,error}
+      // Use server-side API route to bypass RLS / CORS issues
+      const resp=await fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
+      const json=await resp.json()
+      if(!resp.ok)return {data:null,error:{message:json.error||'Server error '+resp.status,code:json.code||''}}
+      return {data:json.data,error:null}
     }
     try{
-      console.log('Submitting payload:',JSON.stringify(payload).slice(0,200))
+      console.log('Submitting via /api/submit...')
       let {data,error}=await tryInsert(payload)
       console.log('Insert result:',{data,error})
       if(error&&(error.code==='42703'||error.message.includes('column'))){
@@ -224,7 +227,7 @@ export default function Home() {
       }
     }catch(err){
       console.error('Submit exception:',err)
-      setSubmitStatus('error:Submit failed: '+(err?.message||String(err)||'Unknown error — check internet and try again'))
+      setSubmitStatus('error:Submit failed: '+(err?.message||String(err)||'Unknown error — check your internet connection'))
     }finally{
       setSubmitting(false)
     }
