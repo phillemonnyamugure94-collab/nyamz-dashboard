@@ -61,6 +61,8 @@ export default function Home() {
   const [fStatus,setFStatus]=useState('all')
   const [toast,setToast]=useState(null)
   const [dbStatus,setDbStatus]=useState('connecting') // 'connecting' | 'ok' | 'error'
+  const [srchTerm,setSrchTerm]=useState('')
+  const [srchWard,setSrchWard]=useState('all')
 
   const showToast=useCallback((msg,type='success')=>{setToast({msg,type});setTimeout(()=>setToast(null),3500)},[])
 
@@ -1042,8 +1044,6 @@ export default function Home() {
             SURVEY DATA TAB
         ══════════════════════════════════════════════════════════ */}
         {tab==='surveydata'&&(role==='admin'||role==='sydney')&&(()=>{
-          const [srchTerm,setSrchTerm]=React.useState('')
-          const [srchWard,setSrchWard]=React.useState('all')
           const filtered=responses.filter(r=>{if(srchWard!=='all'&&r.ward!==srchWard)return false;if(srchTerm&&!JSON.stringify(r).toLowerCase().includes(srchTerm.toLowerCase()))return false;return true})
           return(<div style={{animation:'fadeIn 0.3s ease'}}>
             <div style={{...S.card,display:'flex',alignItems:'center',gap:10,marginBottom:14,flexWrap:'wrap'}}>
