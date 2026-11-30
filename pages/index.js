@@ -117,7 +117,6 @@ export default function Home() {
 
   async function submitForm(e){
     e.preventDefault()
-    if(submitting)return
     setSubmitting(true)
     if(!form.ward){setSubmitStatus('error:Please select a Ward / Sarudza Divi rekurima');setSubmitting(false);return}
     if(!form.questionnaire_no){setSubmitStatus('error:Please enter a Questionnaire Number / Nyora Nhamba yefomu');setSubmitting(false);return}
@@ -713,7 +712,7 @@ export default function Home() {
                   <span style={{fontFamily:'DM Mono,monospace',fontWeight:700}}>{role==='admin'?'ADMIN-NYM — Phillemon Nyamugure (Admin)':'CAND-SMZ — Sydney Mazambara (Candidate)'}</span>
                   <span style={{color:C.dim,fontSize:10,marginLeft:8}}>Auto-assigned</span>
                 </div>
-              :<div style={{marginTop:10}}><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Q45. Enumerator code / Kodhi yemuverengeri</label><input style={S.inp} placeholder='e.g. ENUM-W1-001' value={form.enumerator_code||''} onChange={e=>setF('enumerator_code',e.target.value)}/></div>
+              :<div style={{marginTop:10}}><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Q45. Select your name / Sarudza zita rako *</label><select style={{...S.inp,cursor:'pointer'}} value={form.enumerator_code||''} onChange={e=>setF('enumerator_code',e.target.value)} required><option value=''>Select enumerator / Sarudza muverengeri...</option>{enumerators.filter(en=>en.is_active).map(en=><option key={en.enumerator_code} value={en.enumerator_code}>{en.name} — {en.enumerator_code}</option>)}</select></div>
             }
             <button type='submit' style={{...S.btn(C.indigo),width:'100%',padding:13,fontSize:14,borderRadius:12,marginTop:10,opacity:submitting?0.7:1,cursor:'pointer'}}>{submitting?'Saving… / Kuchengetwa…':'Submit Response / Tumira Mhinduro'}</button>
           </form>
