@@ -141,6 +141,7 @@ export default function Home() {
     const payload={
       questionnaire_no:form.questionnaire_no,
       ward:form.ward,
+      submitted_at:form.date?new Date(form.date).toISOString():new Date().toISOString(),
       q1_sex:form.q1_sex||null,
       q2_age:form.q2_age||null,
       q3_education:form.q3_education||null,
