@@ -245,6 +245,46 @@ export default function Home() {
     showToast('Downloaded '+responses.length+' responses')
   }
 
+  async function exportXLSX(){
+    if(!responses.length){alert('No data yet!');return}
+    // Load SheetJS dynamically
+    if(!window.XLSX){
+      await new Promise((resolve,reject)=>{
+        const s=document.createElement('script')
+        s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+        s.onload=resolve;s.onerror=reject
+        document.head.appendChild(s)
+      })
+    }
+    const XLSX=window.XLSX
+    const headers=Object.keys(responses[0])
+    const wsData=[headers]
+    responses.forEach(r=>{wsData.push(headers.map(h=>{const v=r[h];return Array.isArray(v)?v.join('|'):(v==null?'':v)}))})
+    const ws=XLSX.utils.aoa_to_sheet(wsData)
+    // Column widths
+    ws['!cols']=headers.map(()=>({wch:18}))
+    // Bold header row
+    headers.forEach((_,i)=>{const cell=XLSX.utils.encode_cell({r:0,c:i});if(ws[cell])ws[cell].s={font:{bold:true}}})
+    const wb=XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb,'Responses',ws)
+    // Summary sheet
+    const sumData=[
+      ['Mazambara PhD — Mbire District Field Data'],
+      ['Exported',new Date().toLocaleString()],
+      ['Total Responses',responses.length],
+      ['Target Sample',460],
+      ['Completion %',parseFloat(((responses.length/460)*100).toFixed(1))+'%'],
+      [],
+      ['Ward','Collected','Target'],
+      ...['Chapoto (Ward 1)','Chitsungo (Ward 10)','Masoka (Ward 11)','Gonono (Ward 4)','Mahuwe (Ward 15)'].map(w=>[w,responses.filter(r=>r.ward===w).length,92])
+    ]
+    const ws2=XLSX.utils.aoa_to_sheet(sumData)
+    ws2['!cols']=[{wch:28},{wch:16},{wch:12}]
+    XLSX.utils.book_append_sheet(wb,'Summary',ws2)
+    XLSX.writeFile(wb,'Mazambara_PhD_'+new Date().toISOString().slice(0,10)+'.xlsx')
+    showToast('Excel downloaded — '+responses.length+' responses, 2 sheets')
+  }
+
   function QLabel({qn,en,sh}){return(<div style={{marginTop:14,marginBottom:4}}><div style={{fontSize:12,fontWeight:600,color:C.text}}>{qn&&'Q'+qn+'. '}{en}</div>{sh&&<div style={{fontSize:11,color:C.sub,fontStyle:'italic',marginTop:1}}>{sh}</div>}</div>)}
   function RG({id,opts}){return(<div style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:12,marginTop:6}}>{opts.map(([v,en,sh])=>(<div key={v} style={S.radio(form[id]===v)} onClick={()=>setF(id,v)}><div>{en}</div>{sh&&<div style={{fontSize:10,color:form[id]===v?C.indigo:C.dim}}>{sh}</div>}</div>))}</div>)}
   function LK({id,qn,en,sh}){return(<div style={{marginBottom:12,padding:'12px 14px',background:'rgba(99,102,241,0.04)',borderRadius:10,border:'1px solid '+(form[id]?C.indigo:'rgba(255,255,255,0.06)')}}><div style={{fontSize:12,fontWeight:600,color:C.text,marginBottom:2}}>{qn}. {en}</div>{sh&&<div style={{fontSize:11,color:C.sub,fontStyle:'italic',marginBottom:8}}>{sh}</div>}<div style={{display:'flex',gap:6,alignItems:'center'}}>{[1,2,3,4,5].map(n=>(<div key={n} style={S.likertBtn(form[id]===n)} onClick={()=>setF(id,n)}>{n}</div>))}<span style={{fontSize:10,color:C.dim,marginLeft:8}}>1=Disagree 5=Agree</span>{form[id]&&<span style={{fontSize:10,background:'rgba(99,102,241,0.2)',color:C.indigo,padding:'2px 8px',borderRadius:20,fontWeight:700}}>{form[id]+'/5'}</span>}</div></div>)}
@@ -494,7 +534,7 @@ export default function Home() {
         {tab==='export'&&role==='admin'&&<div style={{animation:'fadeIn 0.3s ease'}}>
           <div style={{background:'rgba(245,158,11,0.08)',border:'1px solid rgba(245,158,11,0.2)',borderRadius:10,padding:'10px 14px',marginBottom:16,fontSize:12,color:C.amber,fontWeight:600}}>{'Export restricted to Admin only (Phillemon Nyamgure). '+total+' responses - 45 variables.'}</div>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
-            <div style={S.card}><div style={S.label}><span>Download Data</span><span style={S.labelLine}/></div>{[[C.green,'Export for SPSS / Stata (CSV)'],[C.indigo,'Export for SmartPLS (CSV)'],[C.cyan,'Export All 45 Variables (CSV)'],[C.violet,'Export for R Analysis (CSV)']].map(([bg,label],i)=>(<button key={i} style={{...S.btn(bg),width:'100%',padding:10,marginBottom:8,textAlign:'left',borderRadius:9}} onClick={exportCSV}>{'Download: '+label}</button>))}<div style={{fontSize:10,color:C.dim,marginTop:6,lineHeight:1.5}}>All exports CSV format. Import into SPSS/Stata and define variable labels. For SmartPLS use same CSV and select measurement model variables.</div></div>
+            <div style={S.card}><div style={S.label}><span>Download Data</span><span style={S.labelLine}/></div>{[[C.green,'Export for SPSS / Stata (CSV)',exportCSV],[C.indigo,'Export for SmartPLS (CSV)',exportCSV],[C.cyan,'Export All 45 Variables (CSV)',exportCSV],[C.violet,'Export for R Analysis (CSV)',exportCSV]].map(([bg,label,fn],i)=>(<button key={i} style={{...S.btn(bg),width:'100%',padding:10,marginBottom:8,textAlign:'left',borderRadius:9}} onClick={fn}>{'⬇ '+label}</button>))}<button style={{...S.btn('#16A34A'),width:'100%',padding:10,marginBottom:8,textAlign:'left',borderRadius:9,display:'flex',alignItems:'center',gap:8}} onClick={exportXLSX}><span style={{fontSize:16}}>📊</span><span>Export to Excel (.xlsx) — Responses + Summary sheet</span></button><div style={{fontSize:10,color:C.dim,marginTop:6,lineHeight:1.5}}>CSV exports: import into SPSS/Stata/R and define variable labels. Excel export includes a Summary sheet with ward progress. For SmartPLS use CSV and select measurement model variables.</div></div>
             <div style={S.card}><div style={S.label}><span>Data Quality</span><span style={S.labelLine}/></div>{[['Total responses',total,C.cyan],['Complete records',responses.filter(r=>!isInc(r)).length,C.green],['Incomplete (for deletion)',incomplete.length,incomplete.length>0?C.red:C.green],['Wards covered',[...new Set(responses.map(r=>r.ward))].filter(Boolean).length+' / 5',C.indigo],['Active enumerators',enumerators.length,C.cyan],['Ready for analysis',total>=30?'Yes':'Collect more',total>=30?C.green:C.amber]].map(([l,v,c],i)=>(<div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'7px 0',borderBottom:'1px solid '+C.border,fontSize:11}}><span style={{color:C.sub}}>{l}</span><span style={{fontWeight:700,color:c,fontFamily:'DM Mono,monospace'}}>{v}</span></div>))}</div>
           </div>
         </div>}
