@@ -119,9 +119,11 @@ export default function Home() {
     e.preventDefault()
     if(submitting)return
     setSubmitting(true)
-    if(!form.ward){setSubmitStatus('error:Please select a Ward / Sarudza Divi rekurima');return}
-    if(!form.questionnaire_no){setSubmitStatus('error:Please enter a Questionnaire Number / Nyora Nhamba yefomu');return}
-    if(!form.enumerator_code){setSubmitStatus('error:Please enter your Enumerator Code / Nyora Kodhi yemuverengeri (Q45)');return}
+    if(!form.ward){setSubmitStatus('error:Please select a Ward / Sarudza Divi rekurima');setSubmitting(false);return}
+    if(!form.questionnaire_no){setSubmitStatus('error:Please enter a Questionnaire Number / Nyora Nhamba yefomu');setSubmitting(false);return}
+    // Auto-fill enumerator code for admin/sydney if not entered
+    const effEnumCode=form.enumerator_code||(role==='admin'?'ADMIN-NYM':(role==='sydney'?'CAND-SMZ':null))
+    if(!effEnumCode){setSubmitStatus('error:Please enter your Enumerator Code / Nyora Kodhi yemuverengeri (Q45)');setSubmitting(false);return}
     const payload={
       questionnaire_no:form.questionnaire_no,
       ward:form.ward,
@@ -159,7 +161,7 @@ export default function Home() {
       q35_bundled:parseInt(form.q38_bundled)||null,
       q36_riskpool:parseInt(form.q39_riskpool)||null,
       q38_digital_trust:parseInt(form.q41_digital_trust)||null,
-      enumerator_code:form.enumerator_code||null,
+      enumerator_code:effEnumCode||null,
       q8_seedvariety:form.q8_seedvariety||null,
       q9_prodmethod:form.q9_prodmethod||null,
       q10_landprop:form.q10_landprop||null,
