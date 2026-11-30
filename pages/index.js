@@ -610,7 +610,20 @@ export default function Home() {
           <form onSubmit={submitForm}>
             <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:10,marginBottom:16,padding:14,background:'rgba(99,102,241,0.05)',borderRadius:10,border:'1px solid rgba(99,102,241,0.15)'}}>
               <div><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Ward / Divi *</label><select style={{...S.inp,cursor:'pointer'}} value={form.ward||''} onChange={e=>setF('ward',e.target.value)} required><option value=''>Select...</option>{['Chapoto (Ward 1)','Chitsungo (Ward 10)','Masoka (Ward 11)','Gonono (Ward 4)','Mahuwe (Ward 15)'].map(w=><option key={w} value={w}>{w}</option>)}</select></div>
-              <div><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Questionnaire No *</label><input style={S.inp} placeholder='e.g. W1-023' value={form.questionnaire_no||''} onChange={e=>setF('questionnaire_no',e.target.value)} required/></div>
+              <div><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Questionnaire No *</label>{(()=>{
+                const wardPrefix={'Chapoto (Ward 1)':'W1','Chitsungo (Ward 10)':'W10','Masoka (Ward 11)':'W11','Gonono (Ward 4)':'W4','Mahuwe (Ward 15)':'W15'}
+                const prefix=wardPrefix[form.ward]
+                const used=new Set(responses.filter(r=>r.ward===form.ward).map(r=>r.questionnaire_no))
+                const available=prefix?Array.from({length:92},(_,i)=>{const n=String(i+1).padStart(3,'0');return prefix+'-'+n}).filter(q=>!used.has(q)):[]
+                return form.ward
+                  ?available.length>0
+                    ?<select style={{...S.inp,cursor:'pointer'}} value={form.questionnaire_no||''} onChange={e=>setF('questionnaire_no',e.target.value)} required>
+                        <option value=''>Pick slot... ({available.length} left)</option>
+                        {available.map(q=><option key={q} value={q}>{q}</option>)}
+                      </select>
+                    :<div style={{...S.inp,color:C.red,fontSize:11,display:'flex',alignItems:'center'}}>⚠ Ward full (92/92)</div>
+                  :<select style={{...S.inp,cursor:'not-allowed',opacity:0.4}} disabled><option>Select ward first</option></select>
+              })()}</div>
               <div><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Date / Zuva</label><input type='date' style={S.inp} value={form.date||new Date().toISOString().slice(0,10)} onChange={e=>setF('date',e.target.value)}/></div>
             </div>
 
