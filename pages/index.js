@@ -65,13 +65,15 @@ export default function Home() {
 
   const fetchData=useCallback(async()=>{
     try{
-      const [{data:r},{data:u}]=await Promise.all([
+      const [{data:r,error:re},{data:u,error:ue}]=await Promise.all([
         supabase.from('responses').select('*').order('submitted_at',{ascending:false}),
-        supabase.from('users').select('*')
+        supabase.from('enumerators').select('*').order('name',{ascending:true})
       ])
+      if(re)console.error('responses fetch error:',re)
+      if(ue)console.error('enumerators fetch error:',ue)
       if(r)setResponses(r)
       if(u)setUsers(u)
-    }catch(e){console.error(e)}
+    }catch(e){console.error('fetchData error:',e)}
   },[])
 
   useEffect(()=>{
@@ -88,7 +90,7 @@ export default function Home() {
   const useFund=responses.filter(r=>r.q13_usefunding==='yes').length
   const isInc=r=>!r.q1_sex||!r.q13_usefunding||!r.q18_drought
   const incomplete=responses.filter(isInc)
-  const enumerators=users.filter(u=>u.role==='enumerator')
+  const enumerators=users
 
   const wardData=WARDS.map((w,i)=>{const c=responses.filter(r=>r.ward===w).length;return{ward:w,collected:c,target:92,color:WC[i],pct:Math.round(c/92*100)}})
   const dailyMap={};responses.forEach(r=>{const d=r.submitted_at&&r.submitted_at.slice(0,10);if(d)dailyMap[d]=(dailyMap[d]||0)+1})
@@ -199,22 +201,29 @@ export default function Home() {
       return {data,error}
     }
     try{
+      console.log('Submitting payload:',JSON.stringify(payload).slice(0,200))
       let {data,error}=await tryInsert(payload)
+      console.log('Insert result:',{data,error})
       if(error&&(error.code==='42703'||error.message.includes('column'))){
+        console.log('Retrying without new cols...')
         const safe={...payload}
         newCols.forEach(k=>delete safe[k])
         const r2=await tryInsert(safe)
         data=r2.data;error=r2.error
+        console.log('Retry result:',{data:r2.data,error:r2.error})
       }
       if(error){
-        setSubmitStatus('error:'+(error.message.includes('unique')?'Questionnaire number already exists!':'Error: '+error.message))
+        const msg=error.message.includes('unique')?'Questionnaire number already used! Pick another slot.':'Database error: '+error.message
+        console.error('Submit error:',error)
+        setSubmitStatus('error:'+msg)
       }else{
-        setSubmitStatus('success:Response saved! / Mhinduro yasungirirwa!')
+        setSubmitStatus('success:✓ Response saved! / Mhinduro yasungirirwa!')
         setForm({q14_models:[]})
         document.querySelectorAll('select').forEach(s=>{if(s.id!=='fWard')s.value=''})
         fetchData()
       }
     }catch(err){
+      console.error('Submit exception:',err)
       setSubmitStatus('error:Submit failed: '+(err?.message||String(err)||'Unknown error — check internet and try again'))
     }finally{
       setSubmitting(false)
@@ -225,7 +234,8 @@ export default function Home() {
   async function addEnumerator(){
     if(!newEnum.name||!newEnum.email||!newEnum.ward)return
     const code='ENUM-W'+newEnum.ward+'-'+String(enumerators.filter(e=>e.ward==='Ward '+newEnum.ward).length+1).padStart(3,'0')
-    await supabase.from('users').insert([{name:newEnum.name,email:newEnum.email,role:'enumerator',ward:'Ward '+newEnum.ward,enumerator_code:code,is_active:true}])
+    const {error:insErr}=await supabase.from('enumerators').insert([{name:newEnum.name,email:newEnum.email,ward:'Ward '+newEnum.ward,enumerator_code:code,is_active:true}])
+    if(insErr){showToast('Error adding: '+insErr.message,'danger');return}
     setNewEnum({name:'',email:'',ward:''});setShowAddEnum(false);fetchData()
     showToast('Enumerator '+newEnum.name+' added!')
   }
@@ -714,6 +724,7 @@ export default function Home() {
                 </div>
               :<div style={{marginTop:10}}><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Q45. Select your name / Sarudza zita rako *</label><select style={{...S.inp,cursor:'pointer'}} value={form.enumerator_code||''} onChange={e=>setF('enumerator_code',e.target.value)} required><option value=''>Select enumerator / Sarudza muverengeri...</option>{enumerators.filter(en=>en.is_active).map(en=><option key={en.enumerator_code} value={en.enumerator_code}>{en.name} — {en.enumerator_code}</option>)}</select></div>
             }
+            {submitStatus&&<div style={{padding:'12px 14px',borderRadius:10,marginTop:14,fontWeight:700,fontSize:13,textAlign:'center',background:submitStatus.startsWith('error:')?'rgba(239,68,68,0.15)':'rgba(16,185,129,0.15)',color:submitStatus.startsWith('error:')?C.red:C.green,border:'2px solid '+(submitStatus.startsWith('error:')?'rgba(239,68,68,0.4)':'rgba(16,185,129,0.4)')}}>{submitStatus.replace(/^(error|success):/,'')}</div>}
             <button type='submit' style={{...S.btn(C.indigo),width:'100%',padding:13,fontSize:14,borderRadius:12,marginTop:10,opacity:submitting?0.7:1,cursor:'pointer'}}>{submitting?'Saving… / Kuchengetwa…':'Submit Response / Tumira Mhinduro'}</button>
           </form>
         </div>}
