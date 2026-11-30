@@ -880,7 +880,7 @@ export default function Home() {
           const qcRate=total?parseFloat((totalComplete/total*100).toFixed(1)):0
           return(<div style={{animation:'fadeIn 0.3s ease'}}>
             <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12,marginBottom:14}}>
-              {[{l:'Daily Rate (last 7d)',v:responses.filter(r=>{const d=new Date(r.submitted_at);return(Date.now()-d)<7*864e5}).length+' surveys',c:C.cyan},{l:'QC Pass Rate',v:qcRate+'%',c:qcRate>90?C.green:C.amber},{l:'Avg per Enumerator',v:enumerators.length?Math.round(total/enumerators.length)+'/enum':0,c:C.indigo},{l:'Days Remaining (est.)',v:total<460&&daily>0?Math.ceil((460-total)/Math.max(1,dailyData.slice(-7).reduce((a,b)=>a+b.count,0)/7))+' days':'On track',c:C.violet}].map((m,i)=>(
+              {[{l:'Daily Rate (last 7d)',v:responses.filter(r=>{const d=new Date(r.submitted_at);return(Date.now()-d)<7*864e5}).length+' surveys',c:C.cyan},{l:'QC Pass Rate',v:qcRate+'%',c:qcRate>90?C.green:C.amber},{l:'Avg per Enumerator',v:enumerators.length?Math.round(total/enumerators.length)+'/enum':0,c:C.indigo},{l:'Days Remaining (est.)',v:total<460&&dailyArr.length>0?Math.ceil((460-total)/Math.max(1,dailyArr.slice(-7).reduce((a,b)=>a+b.count,0)/7))+' days':'On track',c:C.violet}].map((m,i)=>(
                 <div key={i} style={{...S.card,borderLeft:'3px solid '+m.c}}>
                   <div style={{fontSize:9,color:C.sub,textTransform:'uppercase',letterSpacing:'0.5px',fontWeight:600,marginBottom:3}}>{m.l}</div>
                   <div style={{fontSize:16,fontWeight:800,color:m.c,fontFamily:'DM Mono,monospace'}}>{m.v}</div>
