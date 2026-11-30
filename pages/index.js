@@ -64,24 +64,29 @@ export default function Home() {
   const showToast=useCallback((msg,type='success')=>{setToast({msg,type});setTimeout(()=>setToast(null),3500)},[]) 
 
   const fetchData=useCallback(async()=>{
+    // Fetch responses via Supabase client directly (read-only, usually works)
     try{
-      const [{data:r,error:re},{data:u,error:ue}]=await Promise.all([
-        supabase.from('responses').select('*').order('submitted_at',{ascending:false}),
-        supabase.from('enumerators').select('*').order('name',{ascending:true})
-      ])
+      const {data:r,error:re}=await supabase.from('responses').select('*').order('submitted_at',{ascending:false})
       if(re)console.error('responses fetch error:',re)
-      if(ue)console.error('enumerators fetch error:',ue)
-      if(r)setResponses(r)
-      if(u)setUsers(u)
-    }catch(e){console.error('fetchData error:',e)}
+      else if(r)setResponses(r)
+    }catch(e){console.error('responses fetch exception:',e)}
+    // Fetch enumerators via API route (handles missing table gracefully)
+    try{
+      const resp=await fetch('/api/enumerators')
+      if(resp.ok){const json=await resp.json();if(json.data)setUsers(json.data)}
+      else console.error('enumerators API error:',resp.status)
+    }catch(e){console.error('enumerators fetch exception:',e)}
   },[])
 
   useEffect(()=>{
     if(view!=='main')return
     fetchData()
-    const ch=supabase.channel('rt').on('postgres_changes',{event:'INSERT',schema:'public',table:'responses'},()=>{fetchData();showToast('New response received!')}).subscribe()
+    let ch=null
+    try{
+      ch=supabase.channel('rt').on('postgres_changes',{event:'INSERT',schema:'public',table:'responses'},()=>{fetchData();showToast('New response received!')}).subscribe()
+    }catch(e){console.error('realtime subscribe error:',e)}
     const iv=setInterval(fetchData,30000)
-    return()=>{supabase.removeChannel(ch);clearInterval(iv)}
+    return()=>{try{if(ch)supabase.removeChannel(ch)}catch(e){}; clearInterval(iv)}
   },[view,fetchData,showToast])
 
   const total=responses.length
@@ -237,8 +242,8 @@ export default function Home() {
   async function addEnumerator(){
     if(!newEnum.name||!newEnum.email||!newEnum.ward)return
     const code='ENUM-W'+newEnum.ward+'-'+String(enumerators.filter(e=>e.ward==='Ward '+newEnum.ward).length+1).padStart(3,'0')
-    const {error:insErr}=await supabase.from('enumerators').insert([{name:newEnum.name,email:newEnum.email,ward:'Ward '+newEnum.ward,enumerator_code:code,is_active:true}])
-    if(insErr){showToast('Error adding: '+insErr.message,'danger');return}
+    const insResp=await fetch('/api/enumerators',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:newEnum.name,email:newEnum.email,ward:'Ward '+newEnum.ward,enumerator_code:code,is_active:true})})
+    if(!insResp.ok){const j=await insResp.json();showToast('Error adding: '+(j.error||insResp.status),'danger');return}
     setNewEnum({name:'',email:'',ward:''});setShowAddEnum(false);fetchData()
     showToast('Enumerator '+newEnum.name+' added!')
   }
