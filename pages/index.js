@@ -216,10 +216,11 @@ export default function Home() {
         fetchData()
       }
     }catch(err){
-      setSubmitStatus('error:Connection error - check internet')
+      setSubmitStatus('error:Submit failed: '+(err?.message||String(err)||'Unknown error — check internet and try again'))
+    }finally{
+      setSubmitting(false)
     }
-    setSubmitting(false)
-    setTimeout(()=>setSubmitStatus(''),6000)
+    setTimeout(()=>setSubmitStatus(''),8000)
   }
 
   async function addEnumerator(){
@@ -701,7 +702,7 @@ export default function Home() {
                 </div>
               :<div style={{marginTop:10}}><label style={{fontSize:11,fontWeight:600,color:C.text,display:'block',marginBottom:5}}>Q45. Enumerator code / Kodhi yemuverengeri</label><input style={S.inp} placeholder='e.g. ENUM-W1-001' value={form.enumerator_code||''} onChange={e=>setF('enumerator_code',e.target.value)}/></div>
             }
-            <button type='submit' disabled={submitting} style={{...S.btn(C.indigo),width:'100%',padding:13,fontSize:14,borderRadius:12,marginTop:10,opacity:submitting?0.7:1,cursor:submitting?'not-allowed':'pointer'}}>{submitting?'Saving… / Kuchengetwa…':'Submit Response / Tumira Mhinduro'}</button>
+            <button type='submit' style={{...S.btn(C.indigo),width:'100%',padding:13,fontSize:14,borderRadius:12,marginTop:10,opacity:submitting?0.7:1,cursor:'pointer'}}>{submitting?'Saving… / Kuchengetwa…':'Submit Response / Tumira Mhinduro'}</button>
           </form>
         </div>}
 
